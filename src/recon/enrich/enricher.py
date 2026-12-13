@@ -84,6 +84,7 @@ class Enricher:
         # (run_id, source_id, exec_id) -> (figi, record_version). Enricher state is allowed (adapters are stateless).
         self._figi_index: dict[tuple[str, str, str], tuple[str, int]] = {}
         self.stats = EnricherStats()
+        self._sla_due: int | None = None  # next expected-by instant worth re-checking (event time)
 
     # ------------------------------------------------------------------------------------------
     def poll(self, max_records: int = 100_000) -> int:
@@ -201,7 +202,7 @@ class Enricher:
             )
             self.bus.broadcast(ENRICHED_EXECUTION, ev.source_id, marker.to_bytes())
             self.stats.watermarks += 1
-            self._check_sla(ev.run_id, ev.mode)
+            self._check_sla(ev.run_id, ev.mode, ev.source_id)
 
     def watermark(self, source_id: str) -> int | None:
         st = self._src.get(source_id)
@@ -215,12 +216,18 @@ class Enricher:
         st = self._src.get(source_id)
         return None if st is None else st.last_broadcast_wm
 
-    def _check_sla(self, run_id: str, mode: Mode) -> None:
+    def _check_sla(self, run_id: str, mode: Mode, source_id: str) -> None:
         live = [s.max_event_ts for sid, s in self._src.items() if s.max_event_ts is not None
                 and not (self.sources.sources.get(sid) and self.sources.sources[sid].sla)]
         if not live:
             return
         ref = max(live)
+        moved = self.sources.sources.get(source_id)
+        # Fast path: nothing can change unless an SLA source moved (possible resolution) or the
+        # reference clock passed the next expected-by deadline (possible SOURCE_LATE).
+        if not (moved and moved.sla) and self._sla_due is not None and ref <= self._sla_due:
+            return
+        self._sla_due = None
         try:
             td = derive_dates(ref, self.cal).trade_date
         except CalendarExpiredError:
@@ -233,8 +240,10 @@ class Enricher:
             for w in scfg.sla:
                 cutoff = _session_instant(td, w.cutoff_local)
                 expected_by = _session_instant(td, w.expected_by_local)
+                if expected_by >= ref and (self._sla_due is None or expected_by < self._sla_due):
+                    self._sla_due = expected_by
                 if ref <= expected_by and not st.late_raised:
-                    continue  # fast path: nothing due, nothing raised
+                    continue  # nothing due, nothing raised
                 label = f"{td.isoformat()}:{w.label}"
                 bid = break_id(run_id, sid, "SOURCE_LATE", label)
                 if label not in st.late_raised and ref > expected_by and src_clock < cutoff:
@@ -249,6 +258,9 @@ class Enricher:
                     self._emit_break(BreakEvent("RESOLVED", bid, "SOURCE_LATE", sid, run_id, scfg.mode,
                                                 src_clock, trade_date=td.isoformat(), resolution="SOURCE_ARRIVED",
                                                 rule_version=self.sources.version))
+        if self._sla_due is None:
+            # Every window of this trade date is past: re-check after the 21:00 rollover can bring new ones.
+            self._sla_due = ref + 30 * 60 * NS_PER_S
 
     def _emit_break(self, be: BreakEvent) -> None:
         self.bus.produce(BREAKS, be.break_id, be.to_json().encode())

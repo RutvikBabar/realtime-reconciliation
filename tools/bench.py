@@ -68,6 +68,7 @@ def bench_core(pipe) -> dict:  # noqa: ANN001
     for r in pipe.bus.iter_all(STAGING_EXECUTION):
         bus.produce(STAGING_EXECUTION, r.key, r.value)
     n = bus.end_offset(STAGING_EXECUTION, 0)
+    n_exec = sum(1 for r in bus.iter_all(STAGING_EXECUTION) if b'"entity_type":"EXECUTION"' in r.value)
     an = MemoryAnalytics()
     enr = Enricher(bus, pipe.refdata, pipe.cal, pipe.sources, an)
     t = time.perf_counter()
@@ -80,7 +81,8 @@ def bench_core(pipe) -> dict:  # noqa: ANN001
     t_match = time.perf_counter() - t
     return {"staging_events": n, "enricher_s": t_enr, "enricher_events_per_s": n / t_enr,
             "enriched_records": n_enriched, "matcher_s": t_match, "matcher_records_per_s": n_enriched / t_match,
-            "core_events_per_s": n / (t_enr + t_match)}
+            "core_events_per_s": n / (t_enr + t_match), "executions": n_exec,
+            "core_executions_per_s": n_exec / (t_enr + t_match)}
 
 
 def bench_snapshot(n: int = 1_000_000) -> dict:
@@ -144,6 +146,11 @@ dominated by the durable raw archive: one fsync'd object per adapter micro-batch
 | Enricher | {core['staging_events']:,} | {core['enricher_s']:.2f} | {core['enricher_events_per_s']:,.0f} |
 | Matcher (8 partitions, incl. broadcast watermarks) | {core['enriched_records']:,} | {core['matcher_s']:.2f} | {core['matcher_records_per_s']:,.0f} |
 | Combined (per staging event) | {core['staging_events']:,} | {core['enricher_s'] + core['matcher_s']:.2f} | {core['core_events_per_s']:,.0f} |
+| **Combined (per execution)** | {core['executions']:,} | {core['enricher_s'] + core['matcher_s']:.2f} | **{core['core_executions_per_s']:,.0f}** |
+
+Read the per-execution row. A synthetic day carries a fixed ~7k heartbeats (30 s cadence per source)
+whatever the trading volume, and heartbeats are cheap, so a per-staging-event rate *rises* at low volume
+and *falls* as volume grows without any per-item cost change. Per-execution cost is flat across volumes.
 
 ## C. Bi-temporal snapshot reconcile
 

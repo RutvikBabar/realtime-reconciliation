@@ -55,7 +55,7 @@ as the in-memory ones the tests use. **They have not yet been run against the co
 | Late arrivals auto-resolved | all | all |
 | Replay determinism | 100% | normalized digest identical |
 | Snapshot recon of 1M executions | < 10 min | ~6-7 s |
-| Sustained throughput (core, 1 core) | >= 1,000 ev/s | ~1,500 ev/s at 10.7k execs (~2,500 at 1.5k) |
+| Sustained throughput (core, 1 core) | >= 1,000 ev/s | ~1,280 executions/s, flat across volumes (~1,530 staging events/s incl. heartbeats) |
 | Snapshot discrepancies explained by streaming loop | 100% | 100% (0 STREAM_DRIFT) |
 
 ## Layout

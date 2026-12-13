@@ -20,7 +20,7 @@ from typing import Any
 from recon.breaks.events import BreakEvent, Leg, break_id
 from recon.config import MatchConfig, PairConfig, SourcesConfig
 from recon.ids import short_id
-from recon.model import Action, EntityType, Event, Execution, Session
+from recon.model import Action, EntityType, Event, Execution, Session, canonical_json
 from recon.numeric import d_div, d_round, d_str
 
 _ROUNDING = {"ROUND_HALF_UP": ROUND_HALF_UP, "ROUND_HALF_EVEN": ROUND_HALF_EVEN}
@@ -143,8 +143,8 @@ class PartitionMatcher:
     def _execution(self, ev: Event) -> None:
         x = ev.execution
         key: ItemKey = (ev.source_id, x.exec_id)
-        content = hashlib.sha256(json.dumps(
-            [ev.action.value, ev.record_version, json.loads(ev.to_json())["payload"]], sort_keys=True).encode()).hexdigest()
+        content = hashlib.sha256(
+            f"{ev.action.value}|{ev.record_version}|{canonical_json(ev.payload)}".encode()).hexdigest()
         prev = self.execs.get(key)
         if prev is not None:
             if ev.record_version < prev.version:
