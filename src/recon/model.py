@@ -85,6 +85,16 @@ class SettlementCycle(StrEnum):
 # Serialization helpers
 
 
+_FIELD_NAMES: dict[type, tuple[str, ...]] = {}
+
+
+def _field_names(cls: type) -> tuple[str, ...]:
+    names = _FIELD_NAMES.get(cls)
+    if names is None:
+        names = _FIELD_NAMES[cls] = tuple(f.name for f in fields(cls))
+    return names
+
+
 def _to_json_value(v: Any) -> Any:
     if v is None or isinstance(v, (bool, int, str)):
         return v
@@ -99,7 +109,7 @@ def _to_json_value(v: Any) -> Any:
     if isinstance(v, (list, tuple)):
         return [_to_json_value(x) for x in v]
     if dataclasses.is_dataclass(v):
-        return {f.name: _to_json_value(getattr(v, f.name)) for f in fields(v)}
+        return {n: _to_json_value(getattr(v, n)) for n in _field_names(type(v))}
     if isinstance(v, float):
         raise TypeError("float in canonical model")
     raise TypeError(f"cannot serialize {type(v).__name__}")
