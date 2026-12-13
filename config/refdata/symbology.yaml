@@ -1,0 +1,23 @@
+# Effective-dated symbology: (source_symbol, id_type, effective_from_trade_date, effective_to_trade_date) -> figi.
+# Synthetic securities only (BBGSYN* FIGIs do not exist). Effective dates are TRADE dates: a rename
+# effective 2026-12-16 applies from the 21:00 ET rollover on 2026-12-15, not from midnight (K-32).
+version: "symbology-synthetic-1"
+securities:
+  - {figi: BBGSYN000001, ticker: SYNA, cusip: "99SYN0010", isin: US99SYN00104, base_px: "42.00"}
+  - {figi: BBGSYN000002, ticker: SYNB, cusip: "99SYN0028", isin: US99SYN00286, base_px: "118.50"}
+  - {figi: BBGSYN000003, ticker: SYNC, cusip: "99SYN0036", isin: US99SYN00369, base_px: "7.25"}
+  - {figi: BBGSYN000004, ticker: SYND, cusip: "99SYN0044", isin: US99SYN00443, base_px: "250.00"}
+  - {figi: BBGSYN000005, ticker: SYNE, cusip: "99SYN0051", isin: US99SYN00518, base_px: "63.10"}
+  - {figi: BBGSYN000006, ticker: SYNF, cusip: "99SYN0069", isin: US99SYN00690, base_px: "15.80"}
+  - {figi: BBGSYN000007, ticker: SYNG, cusip: "99SYN0077", isin: US99SYN00773, base_px: "89.99"}
+  - {figi: BBGSYN000008, ticker: SYNH, cusip: "99SYN0085", isin: US99SYN00856, base_px: "33.33"}
+  - {figi: BBGSYN000009, ticker: SYNX, cusip: "99SYN0093", isin: US99SYN00930, base_px: "512.00", hot: true}
+  - {figi: BBGSYN000010, ticker: "SYN.A", cusip: "99SYN0101", isin: US99SYN01011, base_px: "1450.00"}
+  # Renamed security: SYNR -> SYNQ effective trade date 2026-12-16
+  - {figi: BBGSYN000011, ticker: SYNQ, cusip: "99SYN0119", isin: US99SYN01193, base_px: "21.40"}
+
+# Explicit effective-dated entries (in addition to the identifiers above, which are valid for all dates
+# unless overridden here).
+overrides:
+  - {source_symbol: SYNR, id_type: TICKER, figi: BBGSYN000011, effective_from: "2020-01-01", effective_to: "2026-12-15"}
+  - {source_symbol: SYNQ, id_type: TICKER, figi: BBGSYN000011, effective_from: "2026-12-16", effective_to: null}

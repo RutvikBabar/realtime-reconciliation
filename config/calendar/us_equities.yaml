@@ -1,0 +1,58 @@
+# US equities 23/5 trading + settlement calendar.
+# VERIFY against the published NYSE/Nasdaq holiday schedule, SIFMA settlement holiday recommendations
+# and each 23/5 venue's overnight-session notices before LIVE use. The pipeline refuses (CalendarExpiredError)
+# to derive dates outside [valid_from, valid_to] and alerts 30 days before expiry (K-04).
+version: "us-eq-2026.12.1"
+valid_from: "2026-01-01"
+valid_to: "2027-12-31"
+timezone: America/New_York
+
+sessions:
+  night_start: "21:00"
+  night_end: "04:00"
+  core_start: "09:30"
+  core_end: "16:00"
+  late_end: "20:00"
+  early_close_core_end: "13:00"
+  early_close_extended_end: "17:00"
+
+trading_holidays:
+  - {date: "2026-01-01", name: New Year's Day}
+  - {date: "2026-01-19", name: Martin Luther King Jr. Day}
+  - {date: "2026-02-16", name: Washington's Birthday}
+  - {date: "2026-04-03", name: Good Friday}
+  - {date: "2026-05-25", name: Memorial Day}
+  - {date: "2026-06-19", name: Juneteenth}
+  - {date: "2026-07-03", name: Independence Day (observed)}
+  - {date: "2026-09-07", name: Labor Day}
+  - {date: "2026-11-26", name: Thanksgiving Day}
+  - {date: "2026-12-25", name: Christmas Day}
+  - {date: "2027-01-01", name: New Year's Day}
+  - {date: "2027-01-18", name: Martin Luther King Jr. Day}
+  - {date: "2027-02-15", name: Washington's Birthday}
+  - {date: "2027-03-26", name: Good Friday}
+  - {date: "2027-05-31", name: Memorial Day}
+  - {date: "2027-06-18", name: Juneteenth (observed)}
+  - {date: "2027-07-05", name: Independence Day (observed)}
+  - {date: "2027-09-06", name: Labor Day}
+  - {date: "2027-11-25", name: Thanksgiving Day}
+  - {date: "2027-12-24", name: Christmas Day (observed)}
+
+early_closes:
+  - {date: "2026-11-27", name: Day after Thanksgiving}
+  - {date: "2026-12-24", name: Christmas Eve}
+  - {date: "2027-11-26", name: Day after Thanksgiving}
+
+# Equity trading days on which settlement does not occur (bank holidays). Trading holidays are
+# automatically settlement holidays too (conservative; verify Good Friday DTC treatment).
+settlement_only_holidays:
+  - {date: "2026-10-12", name: Columbus Day}
+  - {date: "2026-11-11", name: Veterans Day}
+  - {date: "2027-10-11", name: Columbus Day}
+  - {date: "2027-11-11", name: Veterans Day}
+
+# Trade dates whose preceding overnight session does NOT run even though the day is a trading day.
+overnight_closed: []
+
+# Venues whose rules allow late-reported prints in the 20:00-21:00 pause (none assumed).
+pause_late_print_venues: []

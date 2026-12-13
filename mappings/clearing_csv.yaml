@@ -1,0 +1,26 @@
+# Clearing intraday cycle file (NSCC-UTC-like CSV via clearing broker), with a .done completeness marker.
+# The real NSCC MRO is fixed-width (Phase 8 parser). 'status' is ignored here; STATUS events are Phase 8.
+source_id: clearing_csv
+source_type: CLEARING
+format: csv
+mapping_version: "clearing_csv@1"
+timezone: UTC
+rules:
+  - when: {always: true}
+    entity_type: EXECUTION
+    envelope:
+      action: {const: NEW}
+      record_version: {from: record_version, transform: [int], default: 1}
+    fields:
+      exec_id: {from: exec_id, required: true}
+      alt_ids.nscc_control_num: {from: control_num}
+      source_symbol: {from: cusip, transform: [strip, upper], required: true}
+      source_symbol_type: {const: CUSIP}
+      side: {from: side, map: {B: BUY, S: SELL, SS: SELL_SHORT, SX: SELL_SHORT_EXEMPT}, required: true}
+      qty: {from: qty, transform: [decimal], required: true}
+      price: {from: price, transform: [decimal], required: true}
+      source_trade_date: {from: trade_date, transform: [date]}
+      source_settle_date: {from: settle_date, transform: [date]}
+      clearing_firm_id: {from: clearing_member}
+      source_account: {from: account, required: true}
+      exec_ts_utc: {from: exec_time_utc, transform: [timestamp], required: true}

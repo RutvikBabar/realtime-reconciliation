@@ -1,0 +1,22 @@
+groups:
+  - name: recon
+    rules:
+      - alert: ReconStreamDrift
+        expr: recon_stream_drift_total > 0
+        labels: {severity: page}
+        annotations: {summary: "Snapshot found discrepancies the streaming loop missed"}
+      - alert: ReconCriticalBreaks
+        expr: sum(recon_open_breaks{mode="LIVE",type=~"SIDE_MISMATCH|CLEARING_SUBMISSION_GAP"}) > 0
+        labels: {severity: page}
+      - alert: ReconWatermarkStall
+        expr: time() - recon_source_watermark_seconds > 900
+        for: 5m
+        labels: {severity: ticket}
+        annotations: {summary: "{{ $labels.source }} watermark stalled >15m: breaks for its pairs are held back"}
+      - alert: ReconDLQGrowth
+        expr: increase(recon_adapter_dlq_total[15m]) > 10 or increase(recon_enricher_dlq_total[15m]) > 10
+        labels: {severity: ticket}
+      - alert: ReconMatcherStateGrowth
+        expr: recon_matcher_open_pool_items > 500000
+        labels: {severity: ticket}
+        annotations: {summary: "Unbounded matcher state (K-27): check allowed_lateness / stalled source"}

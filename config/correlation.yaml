@@ -1,0 +1,23 @@
+# Multi-leg root-cause rules. Evaluated in order against the set of (scope, break_type) pairs that
+# share a correlation key (shared leg, or same figi + trade date + qty + root account). First match wins.
+version: "correlation-1"
+rules:
+  - root_cause: BROKER_DID_NOT_REPORT
+    all_of:
+      - ["oms_main<->broker_gs_fix", MISSING_EXTERNAL]
+      - ["broker_gs_fix<->clearing_csv", MISSING_INTERNAL]
+
+  # OMS == Broker, but Broker != Clearing: a single break is already an incident.
+  - root_cause: CLEARING_SUBMISSION_GAP
+    all_of:
+      - ["broker_gs_fix<->clearing_csv", MISSING_EXTERNAL]
+    none_of_scopes: ["oms_main<->broker_gs_fix"]
+    standalone: true
+
+  - root_cause: BROKER_DATA_ERROR
+    scopes_all: ["oms_main<->broker_gs_fix", "broker_gs_fix<->clearing_csv"]
+    types_any: [QTY_MISMATCH, PRICE_MISMATCH, SIDE_MISMATCH]
+
+  - root_cause: INTERNAL_BOOKING_GAP
+    all_of:
+      - ["oms_main<->broker_gs_fix", MISSING_INTERNAL]

@@ -1,0 +1,29 @@
+# Prime broker confirms -- onboarded with this YAML file only (Phase 2 exit criterion).
+# Nested JSON, ISIN identifiers, local timestamps WITH offset, no shared execution IDs (natural-key matching).
+source_id: pb_json
+source_type: PRIME_BROKER
+format: jsonl
+mapping_version: "pb_json@1"
+timezone: America/New_York
+rules:
+  - when: {field: hb.asOf, exists: true}
+    entity_type: HEARTBEAT
+    fields:
+      source_clock_utc: {from: hb.asOf, transform: [timestamp], required: true}
+
+  - when: {field: confirm.ref, exists: true}
+    entity_type: EXECUTION
+    envelope:
+      action: {const: NEW}
+      record_version: {const: 1}
+    fields:
+      exec_id: {from: confirm.ref, required: true}
+      source_symbol: {from: confirm.isin, transform: [strip, upper], required: true}
+      source_symbol_type: {const: ISIN}
+      source_account: {from: confirm.acct, required: true}
+      side: {from: confirm.direction, map: {BUY: BUY, SELL: SELL, SHORT: SELL_SHORT, SHORT_EXEMPT: SELL_SHORT_EXEMPT}, required: true}
+      qty: {from: confirm.quantity, transform: [decimal], required: true}
+      price: {from: confirm.px, transform: [decimal], required: true}
+      currency: {from: confirm.ccy, default: USD}
+      exec_ts_utc: {from: confirm.executedAt, transform: [timestamp], required: true}
+      source_trade_date: {from: confirm.tradeDate, transform: [date], format: "%Y%m%d"}
