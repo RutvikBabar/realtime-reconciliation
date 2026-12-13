@@ -106,7 +106,7 @@ source id is hard-coded outside the synthetic generator.
 * STATUS events (`STATUS_MISMATCH`, busts reported by clearing) and position/cash *ingestion* adapters are
   not wired. The roll-forward invariants exist as tested pure functions (`recon.snapshot.rollforward`).
 * No long-running metrics exporter process yet: `recon demo` writes Prometheus text to `var/demo/metrics.prom`.
-* Core hot path is ~2.5k events/s/core; the remaining cost is canonical JSON. `orjson`/`msgspec` is the next
+* Core hot path is ~1.5k events/s/core at 10.7k executions (~2.5k at 1.5k: throughput degrades with volume, not yet profiled); canonical JSON is the largest known cost. `orjson`/`msgspec` is the next
   step before considering Rust/C++ (plan principle 8).
 
 ## Assumptions to verify before LIVE

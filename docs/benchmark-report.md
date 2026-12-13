@@ -11,10 +11,10 @@ SQLite OLTP. Numbers are from this machine and this run, not a promise.
 | Truth executions | 10,716 |
 | Raw deliveries (incl. heartbeats, files) | 33,050 |
 | Staging events (executions + heartbeats) | 43,584 |
-| Wall time | 208.3 s |
-| Execution events / s | 174 |
-| All staging events / s | 209 |
-| Pipeline step latency p50 / p99 / max (1 s micro-batch) | 7.6 / 21.5 / 5776.4 ms |
+| Wall time | 176.5 s |
+| Execution events / s | 206 |
+| All staging events / s | 247 |
+| Pipeline step latency p50 / p99 / max (1 s micro-batch) | 6.7 / 18.3 / 3192.3 ms |
 
 A delivered record is enriched and offered to the matcher within the step that ingests it, so the step
 latency bounds *delivery -> match attempt* wall latency (target p99 < 2 s + 5 s). The end-to-end rate here is
@@ -24,15 +24,15 @@ dominated by the durable raw archive: one fsync'd object per adapter micro-batch
 
 | Stage | Records | Seconds | Records / s |
 |---|---|---|---|
-| Enricher | 43,584 | 21.17 | 2,059 |
-| Matcher (8 partitions, incl. broadcast watermarks) | 310,355 | 21.33 | 14,552 |
-| Combined (per staging event) | 43,584 | 42.50 | 1,026 |
+| Enricher | 43,584 | 15.58 | 2,797 |
+| Matcher (8 partitions, incl. broadcast watermarks) | 310,355 | 13.45 | 23,074 |
+| Combined (per staging event) | 43,584 | 29.03 | 1,501 |
 
 ## C. Bi-temporal snapshot reconcile
 
 | Executions | Seconds | Matched | Missing | Unaccounted |
 |---|---|---|---|---|
-| 1,000,000 | 10.7 | 999,000 | 1,000 | 0 |
+| 1,000,000 | 6.3 | 999,000 | 1,000 | 0 |
 
 Target: 1M executions < 10 min.
 
