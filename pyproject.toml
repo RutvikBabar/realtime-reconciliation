@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "recon"
+version = "0.1.0"
+description = "Real-time reconciliation pipeline for 23/5 US equities"
+requires-python = ">=3.12"
+dependencies = [
+  "pyyaml>=6.0",
+  "tzdata>=2024.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "hypothesis>=6.100", "fastapi>=0.110", "httpx>=0.27"]
+infra = [
+  "confluent-kafka>=2.4",
+  "clickhouse-connect>=0.7",
+  "psycopg[binary]>=3.1",
+  "boto3>=1.34",
+  "rocksdict>=0.3",
+  "prometheus-client>=0.20",
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+]
+
+[project.scripts]
+recon = "recon.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+  "slow: long-running scenario/benchmark tests",
+  "infra: requires docker compose services",
+]

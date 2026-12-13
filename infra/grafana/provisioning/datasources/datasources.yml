@@ -1,0 +1,7 @@
+apiVersion: 1
+datasources:
+  - {name: Prometheus, type: prometheus, url: "http://prometheus:9090", isDefault: true}
+  - name: ClickHouse
+    type: grafana-clickhouse-datasource
+    jsonData: {host: clickhouse, port: 9000, username: recon, defaultDatabase: recon}
+    secureJsonData: {password: recon-dev-only}

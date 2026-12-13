@@ -1,0 +1,42 @@
+# Match pairs. Passes run strict -> loose; every match records pass_used (K-08).
+# Pass kinds:
+#   id        exact key equality (left_key on left items, right_key on right items)
+#   natural   key equality + price tolerance + |exec_ts| <= time_window, nearest-in-time wins
+#   aggregate bounded many-to-many within aggregation.group_key (never a subset-sum search)
+# Items carrying aggregation.eligibility_field are matched ONLY by the aggregate pass.
+version: "match-pairs-1"
+pairs:
+  - pair_id: "oms_main<->broker_gs_fix"
+    left: [oms_main]          # internal: left-only => MISSING_EXTERNAL
+    right: [broker_gs_fix]    # right-only => MISSING_INTERNAL
+    key_passes:
+      - {name: broker_exec_id, kind: id, left_key: [alt_ids.broker_exec_id], right_key: [exec_id]}
+      - {name: avg_px_block, kind: aggregate}
+    aggregation:
+      eligibility_field: alt_ids.avg_px_block_id
+      group_key: [alt_ids.avg_px_block_id, figi, side, derived_trade_date]
+    tolerances: {price_abs: "0.0001", qty_abs: "0", vwap_round_places: 4, vwap_rounding: ROUND_HALF_UP}
+    compare_fields: [side, qty, price, figi, derived_settle_date]
+    grace_period: 2m
+    allowed_lateness: 4h
+
+  - pair_id: "broker_gs_fix<->clearing_csv"
+    left: [broker_gs_fix]
+    right: [clearing_csv]
+    key_passes:
+      - {name: exec_id, kind: id, key: [exec_id]}
+    tolerances: {price_abs: "0.0001", qty_abs: "0"}
+    compare_fields: [side, qty, price, figi, derived_settle_date]
+    grace_period: 15m         # >= clearing cycle spill buffer: near-cutoff fills wait one cycle
+    allowed_lateness: 8h
+
+  - pair_id: "oms_main<->pb_json"
+    left: [oms_main]
+    right: [pb_json]
+    left_filter: {canonical_account_id: [ACC004, ACC005]}
+    key_passes:
+      - {name: natural, kind: natural, key: [canonical_account_id, figi, side, derived_trade_date, qty]}
+    tolerances: {price_abs: "0.0001", qty_abs: "0", time_window: 2s}
+    compare_fields: [side, qty, price, figi]
+    grace_period: 3m
+    allowed_lateness: 4h

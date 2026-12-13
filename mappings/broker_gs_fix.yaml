@@ -1,0 +1,60 @@
+# Executing broker FIX 4.4 drop copy (ExecutionReport 35=8), relayed onto a queue topic.
+# record_version <- MsgSeqNum(34): monotonic per session, identical on PossDup resends, so a resend
+# dedupes on (run_id, source_id, exec_id, record_version) and a correction always outranks its original.
+# ASSUMPTION A-02: one FIX session per source_id per day (sequence resets start a new source_id/run).
+source_id: broker_gs_fix
+source_type: BROKER
+format: fix
+mapping_version: "broker_gs_fix@1"
+timezone: UTC
+rules:
+  - when: {field: "35", equals: "0"}
+    entity_type: HEARTBEAT
+    fields:
+      source_clock_utc: {from: "52", transform: [timestamp], format: "%Y%m%d-%H:%M:%S.%f", tz: UTC, required: true}
+
+  # New fills (ExecType F = Trade)
+  - when: [{field: "35", equals: "8"}, {field: "150", equals: "F"}]
+    entity_type: EXECUTION
+    envelope:
+      action: {const: NEW}
+      record_version: {from: "34", transform: [int], required: true}
+      source_ts_utc: {from: "52", transform: [timestamp], format: "%Y%m%d-%H:%M:%S.%f", tz: UTC}
+    fields: &exec_fields
+      exec_id: {from: "17", required: true}
+      order_id: {from: "11"}
+      alt_ids.broker_order_id: {from: "37"}
+      alt_ids.avg_px_block_id: {from: "526"}
+      source_symbol: {from: "55", transform: [strip, upper, share_class_slash_to_dot], required: true}
+      source_symbol_type: {const: TICKER}
+      source_account: {from: "1", required: true}
+      side: {from: "54", map: {"1": BUY, "2": SELL, "5": SELL_SHORT, "6": SELL_SHORT_EXEMPT}, required: true}
+      qty: {from: "32", transform: [decimal], required: true}
+      price: {from: "31", transform: [decimal], required: true}
+      currency: {from: "15", default: USD}
+      exec_ts_utc: {from: "60", transform: [timestamp], format: "%Y%m%d-%H:%M:%S.%f", tz: UTC, required: true}
+      source_trade_date: {from: "75", transform: [date], format: "%Y%m%d"}
+      source_clearing_date: {from: "715", transform: [date], format: "%Y%m%d"}
+      source_settle_date: {from: "64", transform: [date], format: "%Y%m%d"}
+      source_session_id: {from: "336"}
+      venue_raw: {from: "30"}
+
+  # Trade corrections (G) and cancels/busts (H): identity is the ORIGINAL fill, ExecRefID(19).
+  - when: [{field: "35", equals: "8"}, {field: "150", in: [G, H]}]
+    entity_type: EXECUTION
+    envelope:
+      action: {from: "150", map: {G: AMEND, H: CANCEL}}
+      record_version: {from: "34", transform: [int], required: true}
+      ref_exec_id: {from: "19", required: true}
+      source_ts_utc: {from: "52", transform: [timestamp], format: "%Y%m%d-%H:%M:%S.%f", tz: UTC}
+      is_correction: {const: true}
+    fields:
+      <<: *exec_fields
+      exec_id: {from: "19", required: true}
+      alt_ids.correction_exec_id: {from: "17"}
+
+  # Order-status-only execution reports and session-level messages carry no fills.
+  - when: [{field: "35", equals: "8"}, {field: "150", in: ["0", "4", "5", "6", "8", "A", "C", "E", "I"]}]
+    skip: true
+  - when: {field: "35", in: ["A", "1", "2", "3", "4", "5"]}
+    skip: true

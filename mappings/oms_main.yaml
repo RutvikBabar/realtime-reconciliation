@@ -1,0 +1,34 @@
+# Internal OMS execution feed: JSON lines on a Kafka/Redpanda topic.
+source_id: oms_main
+source_type: INTERNAL
+format: jsonl
+mapping_version: "oms_main@1"
+timezone: UTC
+rules:
+  - when: {field: type, equals: heartbeat}
+    entity_type: HEARTBEAT
+    fields:
+      source_clock_utc: {from: ts, transform: [timestamp], required: true}
+
+  - when: {field: type, equals: exec}
+    entity_type: EXECUTION
+    envelope:
+      action: {from: action, map: {N: NEW, A: AMEND, C: CANCEL, B: BUST}, default: NEW}
+      record_version: {from: version, transform: [int], default: 1}
+      source_ts_utc: {from: event_time, transform: [timestamp]}
+    fields:
+      exec_id: {from: oms_exec_id, required: true}
+      order_id: {from: order_id}
+      alt_ids.broker_exec_id: {from: broker_exec_id}
+      alt_ids.avg_px_block_id: {from: block_id}
+      source_symbol: {from: symbol, transform: [strip, upper, share_class_slash_to_dot], required: true}
+      source_symbol_type: {const: TICKER}
+      source_account: {from: account, transform: [strip], required: true}
+      side: {from: side, map: {B: BUY, S: SELL, SS: SELL_SHORT, SSE: SELL_SHORT_EXEMPT}, required: true}
+      qty: {from: qty, transform: [decimal], required: true}
+      price: {from: price, transform: [decimal], required: true}
+      exec_ts_utc: {from: exec_time, transform: [timestamp], required: true}
+      source_trade_date: {from: trade_date, transform: [date]}
+      venue_raw: {from: venue}
+      fractional_qty_flag: {from: fractional, transform: [bool], default: false}
+  # No catch-all: an unknown message type is a schema change and must land in dlq.adapter (K-18).

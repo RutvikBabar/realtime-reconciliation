@@ -1,0 +1,73 @@
+# Single-node stack (plan §1.3). `docker compose -f infra/docker-compose.yml up -d`
+# Credentials below are LOCAL DEV DEFAULTS only; production reads them from a secrets manager (plan §11).
+name: recon
+services:
+  redpanda:
+    image: redpandadata/redpanda:v24.2.7
+    command: [redpanda, start, --smp, "1", --overprovisioned, --node-id, "0", --check=false,
+              --kafka-addr, "PLAINTEXT://0.0.0.0:9092", --advertise-kafka-addr, "PLAINTEXT://localhost:9092"]
+    ports: ["9092:9092", "9644:9644"]
+    healthcheck: {test: ["CMD", "rpk", "cluster", "health"], interval: 10s, retries: 10}
+
+  topics:
+    image: redpandadata/redpanda:v24.2.7
+    depends_on: {redpanda: {condition: service_healthy}}
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - >
+        rpk -X brokers=redpanda:9092 topic create staging.execution -p 1 -r 1 -c retention.ms=1209600000 &&
+        rpk -X brokers=redpanda:9092 topic create enriched.execution -p 8 -r 1 -c retention.ms=2592000000 &&
+        rpk -X brokers=redpanda:9092 topic create breaks -p 4 -r 1 -c cleanup.policy=compact,delete &&
+        rpk -X brokers=redpanda:9092 topic create control -p 1 -r 1 &&
+        rpk -X brokers=redpanda:9092 topic create match.results -p 4 -r 1 &&
+        rpk -X brokers=redpanda:9092 topic create dlq.adapter -p 1 -r 1 -c retention.ms=-1 &&
+        rpk -X brokers=redpanda:9092 topic create dlq.enricher -p 1 -r 1 -c retention.ms=-1 &&
+        rpk -X brokers=redpanda:9092 topic create src.oms_main -p 1 -r 1 &&
+        rpk -X brokers=redpanda:9092 topic create src.broker_gs_fix -p 1 -r 1 &&
+        rpk -X brokers=redpanda:9092 topic create src.pb_json -p 1 -r 1 || true
+
+  postgres:
+    image: postgres:16
+    environment: {POSTGRES_USER: recon, POSTGRES_PASSWORD: recon-dev-only, POSTGRES_DB: recon}
+    ports: ["5432:5432"]
+    volumes: ["../migrations/postgres:/docker-entrypoint-initdb.d:ro", "pgdata:/var/lib/postgresql/data"]
+    healthcheck: {test: ["CMD", "pg_isready", "-U", "recon"], interval: 5s, retries: 20}
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    environment: {CLICKHOUSE_DB: recon, CLICKHOUSE_USER: recon, CLICKHOUSE_PASSWORD: recon-dev-only}
+    ports: ["8123:8123", "9000:9000"]
+    volumes: ["../migrations/clickhouse:/docker-entrypoint-initdb.d:ro", "chdata:/var/lib/clickhouse"]
+    ulimits: {nofile: {soft: 262144, hard: 262144}}
+
+  minio:
+    image: minio/minio:RELEASE.2024-10-13T13-34-11Z
+    command: server /data --console-address ":9001"
+    environment: {MINIO_ROOT_USER: recon, MINIO_ROOT_PASSWORD: recon-dev-only}
+    ports: ["9002:9000", "9001:9001"]
+    volumes: ["miniodata:/data"]
+
+  minio-init:
+    image: minio/mc:RELEASE.2024-10-08T09-37-26Z
+    depends_on: [minio]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        sleep 5 && mc alias set local http://minio:9000 recon recon-dev-only &&
+        mc mb --ignore-existing --with-lock local/recon-archive &&
+        mc retention set --default COMPLIANCE 2555d local/recon-archive &&
+        mc mb --ignore-existing local/recon-matcher-snapshots
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    volumes: ["./prometheus.yml:/etc/prometheus/prometheus.yml:ro", "./alerts.yml:/etc/prometheus/alerts.yml:ro"]
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:11.2.2
+    environment: {GF_AUTH_ANONYMOUS_ENABLED: "true", GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer}
+    volumes: ["./grafana/provisioning:/etc/grafana/provisioning:ro", "./grafana/dashboards:/var/lib/grafana/dashboards:ro"]
+    ports: ["3000:3000"]
+    depends_on: [prometheus, clickhouse]
+
+volumes: {pgdata: {}, chdata: {}, miniodata: {}}

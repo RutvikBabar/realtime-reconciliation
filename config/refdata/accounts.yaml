@@ -1,0 +1,42 @@
+# Account cross-reference: (source_id, source_account, effective dates) -> canonical_account_id,
+# plus omnibus -> sub-account hierarchy. Synthetic accounts only.
+version: "accounts-synthetic-1"
+canonical:
+  - {id: ACC001, name: "Fund A"}
+  - {id: ACC002, name: "Fund B"}
+  - {id: ACC003, name: "Fund C"}
+  - {id: ACC004, name: "Fund D (prime brokered)"}
+  - {id: ACC005, name: "Fund E (prime brokered)"}
+  - {id: ACC_OMNI, name: "Average-price omnibus"}
+  - {id: ACC006, name: "Sleeve 1", parent: ACC_OMNI}
+  - {id: ACC007, name: "Sleeve 2", parent: ACC_OMNI}
+  - {id: ACC008, name: "Retail fractional book"}
+xref:
+  oms_main:
+    OMS-001: ACC001
+    OMS-002: ACC002
+    OMS-003: ACC003
+    OMS-004: ACC004
+    OMS-005: ACC005
+    OMS-006: ACC006
+    OMS-007: ACC007
+    OMS-RTL: ACC008
+  broker_gs_fix:
+    GS-7001: ACC001
+    GS-7002: ACC002
+    GS-7003: ACC003
+    GS-7004: ACC004
+    GS-7005: ACC005
+    GS-OMNI: ACC_OMNI
+    GS-RTL: ACC008
+  clearing_csv:
+    CLR-001: ACC001
+    CLR-002: ACC002
+    CLR-003: ACC003
+    CLR-004: ACC004
+    CLR-005: ACC005
+    CLR-OMNI: ACC_OMNI
+    CLR-RTL: ACC008
+  pb_json:
+    PB-4: ACC004
+    PB-5: ACC005

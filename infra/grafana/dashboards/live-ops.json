@@ -1,0 +1,27 @@
+{
+  "title": "Recon - Live Ops",
+  "uid": "recon-live-ops",
+  "schemaVersion": 39,
+  "time": {"from": "now-24h", "to": "now"},
+  "panels": [
+    {"type": "stat", "title": "Open breaks (LIVE)", "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+     "targets": [{"expr": "sum(recon_open_breaks{mode=\"LIVE\"})"}]},
+    {"type": "stat", "title": "Stream drift", "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+     "targets": [{"expr": "recon_stream_drift_total"}]},
+    {"type": "stat", "title": "Matcher open pool", "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+     "targets": [{"expr": "recon_matcher_open_pool_items"}]},
+    {"type": "stat", "title": "DLQ (adapter + enricher)", "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+     "targets": [{"expr": "sum(recon_adapter_dlq_total) + recon_enricher_dlq_total"}]},
+    {"type": "barchart", "title": "Open breaks by type", "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
+     "targets": [{"expr": "sum by (type) (recon_open_breaks{mode=\"LIVE\"})", "legendFormat": "{{type}}"}]},
+    {"type": "timeseries", "title": "Source watermark lag (s)", "gridPos": {"x": 12, "y": 4, "w": 12, "h": 8},
+     "targets": [{"expr": "time() - recon_source_watermark_seconds", "legendFormat": "{{source}}"}]},
+    {"type": "piechart", "title": "Matches by pass", "gridPos": {"x": 0, "y": 12, "w": 8, "h": 8},
+     "targets": [{"expr": "recon_matches_by_pass_total", "legendFormat": "{{pass}}"}]},
+    {"type": "barchart", "title": "Resolutions", "gridPos": {"x": 8, "y": 12, "w": 8, "h": 8},
+     "targets": [{"expr": "recon_resolved_breaks_total", "legendFormat": "{{resolution}}"}]},
+    {"type": "table", "title": "Snapshot cycles (ClickHouse)", "gridPos": {"x": 16, "y": 12, "w": 8, "h": 8},
+     "datasource": {"type": "grafana-clickhouse-datasource"},
+     "targets": [{"rawSql": "SELECT cycle, matched, timing_difference, missing_external, missing_internal, stream_drift, unaccounted FROM recon.snapshot_diff ORDER BY cutoff_ts_utc DESC LIMIT 20"}]}
+  ]
+}

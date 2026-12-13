@@ -1,0 +1,39 @@
+# Source registry. Onboarding a source = mappings/<id>.yaml + an entry here (plan §15).
+# max_out_of_order: bounded out-of-orderness. watermark[source] = max(event_time, heartbeat) - max_out_of_order.
+version: "sources-1"
+sources:
+  oms_main:
+    mapping: oms_main.yaml
+    transport: {kind: queue, topic: src.oms_main}
+    mode: LIVE
+    max_out_of_order: 1s
+
+  broker_gs_fix:
+    mapping: broker_gs_fix.yaml
+    transport: {kind: queue, topic: src.broker_gs_fix}
+    mode: LIVE
+    max_out_of_order: 5s
+
+  clearing_csv:
+    mapping: clearing_csv.yaml
+    transport: {kind: file_drop, directory: var/drop/clearing_csv, pattern: "*.csv", require_marker: true}
+    mode: LIVE
+    max_out_of_order: 0s
+    cutoff_heartbeat: true
+    # Expected arrival windows (local ET). A missed window raises SOURCE_LATE; MISSING_* breaks for
+    # pairs involving this source are naturally held back because the pair watermark is a min().
+    sla:
+      - {label: c00, cutoff_local: "00:00", expected_by_local: "00:30"}
+      - {label: c01, cutoff_local: "03:00", expected_by_local: "03:30"}
+      - {label: c02, cutoff_local: "06:00", expected_by_local: "06:30"}
+      - {label: c03, cutoff_local: "09:00", expected_by_local: "09:30"}
+      - {label: c04, cutoff_local: "12:00", expected_by_local: "12:30"}
+      - {label: c05, cutoff_local: "15:00", expected_by_local: "15:30"}
+      - {label: c06, cutoff_local: "18:00", expected_by_local: "18:30"}
+      - {label: c07, cutoff_local: "20:00", expected_by_local: "20:30"}
+
+  pb_json:
+    mapping: pb_json.yaml
+    transport: {kind: queue, topic: src.pb_json}
+    mode: SHADOW          # new source: breaks go to analytics only, no alerts / OLTP workflow
+    max_out_of_order: 60s
